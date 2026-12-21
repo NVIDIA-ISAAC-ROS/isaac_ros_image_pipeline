@@ -17,6 +17,7 @@
 
 import os
 import pathlib
+import sys
 import time
 
 from cv_bridge import CvBridge
@@ -24,6 +25,7 @@ from isaac_ros_test import IsaacROSBaseTest, JSONConversion
 
 from launch_ros.actions import ComposableNodeContainer
 from launch_ros.descriptions import ComposableNode
+from launch_testing import launch_test
 
 import numpy as np
 import pytest
@@ -115,7 +117,8 @@ class IsaacROSDisparityTest(IsaacROSBaseTest):
             self.assertEqual(disparity.image.height, camera_info.height)
             self.assertEqual(disparity.image.width, camera_info.width)
             self.assertAlmostEqual(disparity.f, 434.9440002)
-            self.assertAlmostEqual(disparity.t, -160.0)
+            # CameraInfo P[3] is -fx * baseline; DisparityImage.t is metres.
+            self.assertAlmostEqual(disparity.t, -160.0 / 434.9440002)
             self.assertAlmostEqual(disparity.min_disparity, 0.0)
             self.assertAlmostEqual(disparity.max_disparity, MAX_DISPARITY)
             if SAVE_DISPARITY:
@@ -128,3 +131,8 @@ class IsaacROSDisparityTest(IsaacROSBaseTest):
             self.node.destroy_publisher(image_right_pub)
             self.node.destroy_publisher(camera_info_right)
             self.node.destroy_publisher(camera_info_left)
+
+
+if __name__ == '__main__':
+    sys.argv.insert(1, __file__)
+    raise SystemExit(launch_test.main())

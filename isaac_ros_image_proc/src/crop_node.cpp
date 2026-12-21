@@ -172,28 +172,11 @@ void CropNode::UpdateCameraInfo(
 
   output_camera_info.width = crop_width_;
   output_camera_info.height = crop_height_;
-  const float scaler_x = static_cast<float>(crop_width_) / input_camera_info.width;
-  const float scaler_y = static_cast<float>(crop_height_) / input_camera_info.height;
-  const float pixel_center = 0.5f;
-  // Update the focal length
-  output_camera_info.k[0] = input_camera_info.k[0] * scaler_x;
-  output_camera_info.k[4] = input_camera_info.k[4] * scaler_y;
-  // Update the principal point
-  output_camera_info.k[2] = (input_camera_info.k[2] + pixel_center) * scaler_x - pixel_center;
-  output_camera_info.k[5] = (input_camera_info.k[5] + pixel_center) * scaler_y - pixel_center;
-
-  output_camera_info.p[0] = output_camera_info.k[0];
-  output_camera_info.p[1] = 0;
-  output_camera_info.p[2] = output_camera_info.k[2];
-  output_camera_info.p[3] = input_camera_info.p[3] * output_camera_info.p[0];
-  output_camera_info.p[4] = 0;
-  output_camera_info.p[5] = output_camera_info.k[4];
-  output_camera_info.p[6] = output_camera_info.k[5];
-  output_camera_info.p[7] = input_camera_info.p[7];
-  output_camera_info.p[8] = 0;
-  output_camera_info.p[9] = 0;
-  output_camera_info.p[10] = 1;
-  output_camera_info.p[11] = input_camera_info.p[11];
+  // A crop only shifts the principal point.
+  output_camera_info.k[2] -= roi_.x;
+  output_camera_info.k[5] -= roi_.y;
+  output_camera_info.p[2] -= roi_.x;
+  output_camera_info.p[6] -= roi_.y;
 
   output_camera_info.roi.height = crop_height_;
   output_camera_info.roi.width = crop_width_;
