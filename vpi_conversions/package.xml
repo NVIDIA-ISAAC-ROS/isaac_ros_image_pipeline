@@ -17,7 +17,7 @@
    limitations under the License.
   -->
   <name>vpi_conversions</name>
-  <version>5.1.0</version>
+  <version>5.2.0</version>
   <description>
     Header-only converter between sensor_msgs/Image (backed by rosidl::Buffer) and
     NVIDIA VPI VPIImage, riding on the registered rosidl::Buffer backend. Modeled

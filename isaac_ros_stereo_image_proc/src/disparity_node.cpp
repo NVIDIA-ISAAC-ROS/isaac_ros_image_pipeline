@@ -61,9 +61,26 @@ DisparityNode::DisparityNode(const rclcpp::NodeOptions & options)
 {
   RCLCPP_DEBUG(get_logger(), "[DisparityNode] Constructor");
   impl_.vpi_backends = vpi_utils::ToVPIBackend(backend_);
+  // VPI_BACKEND_TEGRA is VIC|OFA. Stereo disparity is not implemented for
+  // that pair; the Jetson implementation is OFA|PVA|VIC.
+  if (impl_.vpi_backends == VPI_BACKEND_TEGRA) {
+    impl_.vpi_backends = VPI_BACKEND_JETSON;
+  }
 
   // Initialize VPI stream
-  cuda_stream_ = ::nvidia::isaac_ros::common::createCudaStream("DisparityNode");
+  if (impl_.vpi_backends == VPI_BACKEND_CUDA) {
+    cuda_stream_ = ::nvidia::isaac_ros::common::createCudaStream("DisparityNode");
+  } else {
+    // The OFA/PVA/VIC stereo path returns an all-zero disparity when the wrapped
+    // CUDA stream is non-blocking, so use a blocking stream (cudaStreamDefault).
+    auto stream_ptr = std::make_unique<cudaStream_t>();
+    CHECK_CUDA_ERROR(
+      cudaStreamCreateWithFlags(stream_ptr.get(), cudaStreamDefault),
+      "Failed to create CUDA stream");
+    cuda_stream_ = ::nvidia::isaac_ros::common::CudaStreamPtr(
+      stream_ptr.release(), ::nvidia::isaac_ros::common::CudaStreamDeleter());
+    ::nvidia::isaac_ros::common::nameExistingCudaStream(*cuda_stream_, "DisparityNode");
+  }
   CHECK_VPI_STATUS(vpiStreamCreateWrapperCUDA(*cuda_stream_, impl_.vpi_backends, &impl_.stream));
 
   if (!initialize()) {
@@ -300,6 +317,12 @@ void DisparityNode::InputCallback(
     return;
   }
 
+  if (right_camera_info_msg->p[0] == 0.0) {
+    RCLCPP_WARN_THROTTLE(get_logger(), *get_clock(), 1000,
+      "[DisparityNode] Right camera focal length is zero; skipping uncalibrated frame");
+    return;
+  }
+
   // Update VPI images
   if (!InitVPIImages(*left_image_msg, *right_image_msg)) {
     RCLCPP_ERROR(get_logger(), "[DisparityNode] Failed to initialize VPI images");
@@ -350,7 +373,8 @@ void DisparityNode::InputCallback(
   }
 
   // Pass the updated max_disparity to compositor
-  disparity_msg->t = -right_camera_info_msg->p[3];
+  // CameraInfo stores Tx = -fx * baseline; DisparityImage.t is in metres.
+  disparity_msg->t = -right_camera_info_msg->p[3] / right_camera_info_msg->p[0];
   disparity_msg->f = left_camera_info_msg->p[0];
   disparity_msg->min_disparity = 0.0f;
   disparity_msg->max_disparity = max_disparity_;
