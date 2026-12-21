@@ -164,8 +164,10 @@ void AlignDepthToColorNode::ComputeAndPublishAlignedDepth(
     auto gpu_aligned = reinterpret_cast<float *>(
       cvcuda_conversions::tensor_base_ptr(aligned_output));
 
+    // The kernel reads the transform row-major; Eigen matrices are column-major by default.
+    const Eigen::Matrix<double, 4, 4, Eigen::RowMajor> color_pose_depth = color_pose_depth_.value();
     CHECK_CUDA_ERROR(AlignDepthToColor(depth_gpu_ptr, gpu_aligned, depth_camera_info,
-        color_camera_info, color_pose_depth_.value().cast<double>().data(), *cuda_stream_,
+        color_camera_info, color_pose_depth.data(), *cuda_stream_,
         &gpu_time_ms),
       "Error aligning depth to color");
   }
