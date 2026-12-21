@@ -153,6 +153,8 @@ void AlignDepthToColorNode::ComputeAndPublishAlignedDepth(
     static_cast<uint32_t>(color_w), static_cast<uint32_t>(color_h),
     sensor_msgs::image_encodings::TYPE_32FC1);
   aligned_depth_msg->header = msg->header;
+  // The aligned image lies on the color camera grid.
+  aligned_depth_msg->header.frame_id = color_frame;
 
   float gpu_time_ms = 0.0f;
   {
